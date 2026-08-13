@@ -85,7 +85,9 @@ export function AppSidebar({ user }: { user: CurrentUser }) {
       <SidebarFooter>
         <div className="flex items-center gap-2 px-2 py-1.5 group-data-[collapsible=icon]:justify-center">
           <Avatar className="size-8">
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+            <AvatarFallback className="bg-primary text-xs text-primary-foreground">
+              {initials}
+            </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-1 flex-col leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-medium">{user.name}</span>
