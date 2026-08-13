@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FINANCEIRO
+  TESOURARIA
+  CONSULTA
+}
+
+enum CategoryType {
+  RECEITA
+  DESPESA
+}
+
+enum RevenueStatus {
+  RECEBIDO
+  PENDENTE
+  CANCELADO
+}
+
+enum ExpenseStatus {
+  PAGA
+  PENDENTE
+  VENCIDA
+  CANCELADA
+}
+
+model Institution {
+  id           String   @id @default(cuid())
+  name         String
+  cnpj         String   @unique
+  address      String
+  responsavel  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users        User[]
+  bankAccounts BankAccount[]
+  costCenters  CostCenter[]
+  categories   Category[]
+  revenues     Revenue[]
+  expenses     Expense[]
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  passwordHash  String
+  role          Role     @default(CONSULTA)
+  institutionId String?
+  institution   Institution? @relation(fields: [institutionId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  revenuesCreated Revenue[] @relation("RevenueCreatedBy")
+  expensesCreated Expense[] @relation("ExpenseCreatedBy")
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  bank          String
+  agencia       String
+  conta         String
+  pix           String?
+  saldoInicial  Float    @default(0)
+  saldoAtual    Float    @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  revenues        Revenue[]
+  expenses        Expense[]
+  transfersOut    BankTransfer[] @relation("TransferFrom")
+  transfersIn     BankTransfer[] @relation("TransferTo")
+}
+
+model CostCenter {
+  id            String   @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  name          String
+  createdAt     DateTime @default(now())
+
+  revenues Revenue[]
+  expenses Expense[]
+}
+
+model Category {
+  id            String   @id @default(cuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  type          CategoryType
+  name          String
+  icon          String?
+  color         String?
+  parentId      String?
+  parent        Category? @relation("CategoryToSubcategory", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subcategories Category[] @relation("CategoryToSubcategory")
+  createdAt     DateTime @default(now())
+
+  revenues Revenue[]
+  expenses Expense[]
+}
+
+model Revenue {
+  id              String   @id @default(cuid())
+  date            DateTime
+  institutionId   String
+  institution     Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  bankAccountId   String
+  bankAccount     BankAccount @relation(fields: [bankAccountId], references: [id])
+  origem          String
+  categoryId      String
+  category        Category @relation(fields: [categoryId], references: [id])
+  costCenterId    String
+  costCenter      CostCenter @relation(fields: [costCenterId], references: [id])
+  description     String
+  documento       String?
+  numero          String?
+  valor           Float
+  valorRecebido   Float    @default(0)
+  formaRecebimento String
+  situacao        RevenueStatus @default(PENDENTE)
+  observacoes     String?
+  createdById     String?
+  createdBy       User? @relation("RevenueCreatedBy", fields: [createdById], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  attachments Attachment[]
+
+  @@index([institutionId])
+  @@index([date])
+}
+
+model Expense {
+  id                String   @id @default(cuid())
+  date              DateTime
+  institutionId     String
+  institution       Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  fornecedor        String
+  categoryId        String
+  category          Category @relation(fields: [categoryId], references: [id])
+  costCenterId      String
+  costCenter        CostCenter @relation(fields: [costCenterId], references: [id])
+  bankAccountId     String
+  bankAccount       BankAccount @relation(fields: [bankAccountId], references: [id])
+  description       String
+  documentoFiscal   String?
+  numero            String?
+  valor             Float
+  valorPago         Float    @default(0)
+  formaPagamento    String
+  dataVencimento    DateTime
+  dataPagamento     DateTime?
+  situacao          ExpenseStatus @default(PENDENTE)
+  observacoes       String?
+  createdById       String?
+  createdBy         User? @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  attachments Attachment[]
+
+  @@index([institutionId])
+  @@index([dataVencimento])
+}
+
+model Attachment {
+  id         String   @id @default(cuid())
+  revenueId  String?
+  revenue    Revenue? @relation(fields: [revenueId], references: [id], onDelete: Cascade)
+  expenseId  String?
+  expense    Expense? @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  filename   String
+  path       String
+  mimetype   String
+  size       Int
+  uploadedAt DateTime @default(now())
+}
+
+model BankTransfer {
+  id             String   @id @default(cuid())
+  fromAccountId  String
+  fromAccount    BankAccount @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccountId    String
+  toAccount      BankAccount @relation("TransferTo", fields: [toAccountId], references: [id])
+  valor          Float
+  date           DateTime
+  description    String?
+  createdAt      DateTime @default(now())
+}
